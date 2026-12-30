@@ -632,16 +632,29 @@ class AppController:
             self.ui.log("Ошибка автозапуска: {}".format(exc), "#E74C3C")
 
     # ------------------------------------------------------------------ обновление программы
-    def check_for_update(self):
-        """Проверка новой версии на GitHub (вызывать из фонового потока)."""
+    def check_for_update(self, manual=False):
+        """Проверка новой версии на GitHub (вызывать из фонового потока).
+
+        manual=True — пользователь нажал «Проверить обновления»: тогда сообщаем и о том,
+        что обновлений нет (или что проверка не удалась), а не молчим.
+        """
         from .platform.updater import check_for_update
 
+        if manual:
+            self.ui.log("Проверка обновлений...")
         try:
             version, url = check_for_update(APP_VERSION)
-            if version and url:
-                self.ui.update_available(version, url)
-        except Exception:
+        except Exception as exc:
             logger.exception("Не удалось проверить обновления")
+            if manual:
+                self.ui.log("Не удалось проверить обновления: {}".format(exc), "#E74C3C")
+            return
+
+        if version and url:
+            self.ui.log("Доступно обновление: {}".format(version), "#F39C12")
+            self.ui.update_available(version, url)
+        elif manual:
+            self.ui.log("Установлена последняя версия ({})".format(APP_VERSION), "#2ECC71")
 
     def download_and_install_update(self, url, version, on_downloaded=None):
         """Скачивание и установка обновления (вызывать из фонового потока)."""

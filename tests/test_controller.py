@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from winloadxray import AUTO_CONFIG_TAG
+from winloadxray import APP_VERSION, AUTO_CONFIG_TAG
 from winloadxray.app import AppController, UiBridge
 
 VLESS_1 = "vless://uuid1@one.example:443?type=raw&security=reality&pbk=K&sni=one.example&flow=xtls-rprx-vision#%F0%9F%87%A9%F0%9F%87%AA%20%D0%93%D0%B5%D1%80%D0%BC%D0%B0%D0%BD%D0%B8%D1%8F-1%20G"
@@ -523,3 +523,43 @@ def test_quit_stops_xray_and_proxy(env):
     c.quit()
     assert not c.is_running()
     assert not env.proxy.enabled
+
+
+def test_update_check_manual_and_background(env, monkeypatch):
+    c = env.controller
+    c.initialize()
+
+    def fake_check(version):
+        return None, None
+
+    monkeypatch.setattr("winloadxray.platform.updater.check_for_update", fake_check)
+
+    # фоновая проверка без обновлений ничего не пишет в статус
+    c.check_for_update()
+    assert env.ui.logs == []
+
+    # ручная проверка сообщает, что версия последняя
+    c.check_for_update(manual=True)
+    assert env.ui.logs[-2][0] == "Проверка обновлений..."
+    assert env.ui.logs[-1] == ("Установлена последняя версия ({})".format(APP_VERSION), "#2ECC71")
+
+    # ручная проверка нашла обновление
+    monkeypatch.setattr(
+        "winloadxray.platform.updater.check_for_update", lambda version: ("v9.9.9", "https://dl/app.exe")
+    )
+    c.check_for_update(manual=True)
+    assert env.ui.update_buttons == [("v9.9.9", "https://dl/app.exe")]
+    assert env.ui.logs[-1] == ("Доступно обновление: v9.9.9", "#F39C12")
+
+    # ошибка сети при ручной проверке — видно в статусе
+    def boom(version):
+        raise RuntimeError("net down")
+
+    monkeypatch.setattr("winloadxray.platform.updater.check_for_update", boom)
+    c.check_for_update(manual=True)
+    assert "Не удалось проверить обновления: net down" in env.ui.logs[-1][0]
+
+    # фоновая ошибка не засоряет статус
+    before = len(env.ui.logs)
+    c.check_for_update()
+    assert len(env.ui.logs) == before

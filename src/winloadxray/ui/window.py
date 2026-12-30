@@ -17,7 +17,7 @@ from ..app import UiBridge
 from ..logs import get_logger
 from ..paths import assets_dir, get_executable_path
 from .config_list import ConfigList
-from .widgets import ToolTip, cmd_copy, cmd_cut, cmd_select_all
+from .widgets import ToolTip, cmd_copy, cmd_cut, cmd_select_all, shortcut_for_event
 
 try:
     import pystray
@@ -228,6 +228,34 @@ class MainWindow(UiBridge):
         lbl_gh.pack(side="left")
         lbl_gh.bind("<Button-1>", lambda e: webbrowser.open_new(GH_URL))
 
+        img_folder = ctk.CTkImage(Image.open(self._asset("folder.png")), size=(18, 18))
+        btn_cfg = ctk.CTkButton(
+            self.frame_links,
+            image=img_folder,
+            text="",
+            width=26,
+            height=22,
+            fg_color="transparent",
+            hover_color="#23364d",
+            command=self._open_configs_folder,
+        )
+        btn_cfg.pack(side="left", padx=(10, 0))
+        ToolTip(btn_cfg, "Открыть папку с профилями и сгенерированными конфигами")
+
+        img_check = ctk.CTkImage(Image.open(self._asset("refresh.png")), size=(18, 18))
+        btn_upd = ctk.CTkButton(
+            self.frame_links,
+            image=img_check,
+            text="",
+            width=26,
+            height=22,
+            fg_color="transparent",
+            hover_color="#23364d",
+            command=self._check_updates_clicked,
+        )
+        btn_upd.pack(side="left", padx=(6, 0))
+        ToolTip(btn_upd, "Проверить обновления программы")
+
     def _set_icon(self):
         try:
             self.root.iconbitmap(self._asset("icon.ico"))
@@ -339,14 +367,14 @@ class MainWindow(UiBridge):
 
     # ------------------------------------------------------------------ действия UI
     def _keypress(self, event):
-        keysym = getattr(event, "keysym", "").lower()
-        if keysym == "v":
+        action = shortcut_for_event(event)
+        if action == "paste":
             self._paste_and_add()
-        elif keysym == "c":
+        elif action == "copy":
             cmd_copy(self.root)
-        elif keysym == "x":
+        elif action == "cut":
             cmd_cut(self.root)
-        elif keysym == "a":
+        elif action == "select_all":
             cmd_select_all(self.root)
 
     def _on_return(self, event):
@@ -430,17 +458,30 @@ class MainWindow(UiBridge):
 
         threading.Thread(target=task, daemon=True).start()
 
-    def _open_exe_folder(self):
+    def _open_folder(self, path):
         try:
-            exe_dir = os.path.dirname(os.path.abspath(get_executable_path()))
-            if not os.path.exists(exe_dir):
+            path = os.path.abspath(path)
+            if not os.path.exists(path):
                 return
             if sys.platform == "win32":
-                os.startfile(exe_dir)
+                os.startfile(path)
             else:
-                subprocess.Popen(["xdg-open", exe_dir])
+                opener = "open" if sys.platform == "darwin" else "xdg-open"
+                subprocess.Popen([opener, path])
         except Exception as exc:
             self.log("Не удалось открыть папку: {}".format(exc), "#E74C3C")
+
+    def _open_exe_folder(self):
+        self._open_folder(os.path.dirname(get_executable_path()))
+
+    def _open_configs_folder(self):
+        """Открывает папку активного профиля с <tag>.json, links.json, state.json."""
+        self._open_folder(self.controller.store.profile_dir)
+
+    def _check_updates_clicked(self):
+        threading.Thread(
+            target=lambda: self.controller.check_for_update(manual=True), daemon=True
+        ).start()
 
     def _get_path_tooltip(self):
         exe_path = get_executable_path()

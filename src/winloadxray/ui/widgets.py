@@ -1,7 +1,35 @@
-"""Всплывающие подсказки и операции с буфером обмена."""
+"""Всплывающие подсказки, операции с буфером обмена и распознавание горячих клавиш."""
 from __future__ import annotations
 
+import sys
 import tkinter as tk
+
+# Скан-коды физических клавиш (не зависят от раскладки: в русской Ctrl+М — это та же
+# клавиша V). Windows: V=86, C=67, X=88, A=65; X11 (Linux): V=55, C=54, X=53, A=38.
+_WIN_KEYCODES = {"paste": 86, "copy": 67, "cut": 88, "select_all": 65}
+_X11_KEYCODES = {"paste": 55, "copy": 54, "cut": 53, "select_all": 38}
+_KEYSYMS = {
+    "paste": ("v", "cyrillic_em"),
+    "copy": ("c", "cyrillic_es"),
+    "cut": ("x", "cyrillic_ha"),
+    "select_all": ("a", "cyrillic_ef"),
+}
+
+
+def shortcut_for_event(event, platform=None):
+    """Определяет действие для Ctrl+клавиша по keysym или по скан-коду (любая раскладка).
+
+    Возвращает 'paste' | 'copy' | 'cut' | 'select_all' | None.
+    """
+    platform = platform or sys.platform
+    codes = _WIN_KEYCODES if platform == "win32" else _X11_KEYCODES
+    keycode = getattr(event, "keycode", 0) or 0
+    keysym = str(getattr(event, "keysym", "") or "").lower()
+
+    for action, syms in _KEYSYMS.items():
+        if keycode == codes[action] or keysym in syms:
+            return action
+    return None
 
 
 class ToolTip:
