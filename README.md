@@ -1,53 +1,141 @@
-# winLoadXRAY ВПН клиент для Windows
-VPN приложение для vless raw/xhttp reality/tls, hy2 и голых конфигов ядра XRAY на Windows 7/10/11.
+# winLoadXRAY
 
-По сути это python обертка вокруг готового [ядра XRAY](https://github.com/XTLS/Xray-core)
+VPN-клиент (обёртка над ядром [Xray-core](https://github.com/XTLS/Xray-core)) для **Windows 7/10/11** и **Linux (Debian / Ubuntu / Mint)**.
 
+Умеет: vless raw tls/reality (vision), vless xhttp tls, hysteria2, готовые JSON-конфиги, подписки (несколько профилей), автообновление подписки, «Автоконфиг»-балансир (`leastPing`, отдельный пул G-нод для Gemini), пинг нод, системный прокси, автозапуск, автообновление самой программы.
 
-**Запускает**
-- socks5 прокси на 2080 порту
-- системный прокси
+![Скриншот](screen.png)
 
+## Возможности
 
-## Внимание! Предустановлен роутинг для ru зоны, ru сайты в direct.
+- **Ссылки и подписки.** Вставляете `vless://…`, `hy2://…` или URL подписки (base64-список ссылок либо JSON-массив конфигов). Каждая подписка = отдельный профиль; профили переключаются в верхнем меню.
+- **Автоконфиг (балансир).** Кнопка «Балансир» собирает все ноды профиля в один конфиг с `leastPing`-балансировкой. Ноды, название которых заканчивается на `G` (например `🇩🇪 Германия-3 G`), попадают в отдельный пул, и трафик Gemini идёт только через них. Сервисы РФ идут напрямую (`geoip:ru`, `geosite:category-ru`, …), реклама блокируется, торренты — мимо прокси.
+- **Автообновление подписки.** Интервал берётся из заголовка `profile-update-interval` подписки (часы). Обновление идёт фоном раз в минуту проверяется, не пора ли; активный конфиг после обновления перезапускается сам.
+- **Пинг.** Кнопка «Пинг» проверяет все ноды параллельно (TLS+HTTP рукопожатие, для активной ноды — реальный запрос через туннель SOCKS5). Правый клик по ноде — «Проверить пинг» / «Удалить конфиг».
+- **Системный прокси.** Windows — реестр (`ProxyEnable/ProxyServer`), Linux — `gsettings` (GNOME/Cinnamon/MATE).
+- **Автозапуск.** Windows — `HKCU\…\Run`, Linux — `~/.config/autostart/winLoadXRAY.desktop`.
+- **Автообновление программы.** Проверка GitHub Releases раз в запуск; на Windows exe подменяется bat-скриптом, на Linux — распаковывается новый tar.gz и папка подменяется sh-скриптом.
+- **Логи.** `xray.log` — вывод ядра (ошибки старта видны в строке статуса), `app.log` — ошибки самой программы (ротация 512 КБ × 2).
 
-**Запуск**
+## Установка
 
-Зависимости: pip install pillow requests pyinstaller customtkinter pystray pywin32
+### Windows 10/11
 
-Скачайте последнюю версию ядра [XRAY](https://github.com/XTLS/Xray-core/releases) для Windows64 и положите в папку xray
+Скачайте `winLoadXRAY.exe` из [Releases](../../releases) и запустите.
+
+### Windows 7
+
+Скачайте `winLoadXRAY-win7.exe`. Он собран на Python 3.8 и с ядром `Xray-win7-64.zip`.
+
+### Linux (Debian / Ubuntu / Mint)
+
 ```bash
-cd C:\Xray-windows-64 && python winLoadXRAY.py
+mkdir -p ~/Apps && cd ~/Apps
+tar -xzf winLoadXRAY-linux-x64.tar.gz        # появится папка winLoadXRAY-linux-x64
+mv winLoadXRAY-linux-x64 winLoadXRAY
+./winLoadXRAY/winLoadXRAY
 ```
-**Сборка**
+
+При первом запуске программа сама создаёт ярлык в меню приложений (`~/.local/share/applications/winloadxray.desktop`) — дальше можно запускать из меню. Автозапуск включается галочкой в окне.
+
+> Системный прокси на Linux работает через `gsettings` (GNOME, Cinnamon, MATE и производные). Если в системе нет `gsettings`, кнопка прокси сообщит об ошибке в строке статуса — при этом SOCKS5 на `127.0.0.1:2080` всё равно работает, и прокси можно прописать вручную в браузере.
+
+## Где лежат данные
+
+| | Windows | Linux |
+|---|---|---|
+| Каталог данных | `%APPDATA%\winLoadXRAY` | `~/.config/winLoadXRAY` |
+| Профили | `profiles\<имя>\<тег>.json` | `profiles/<имя>/<тег>.json` |
+| Подписка профиля | `profiles\<имя>\links.json` | `profiles/<имя>/links.json` |
+| Состояние | `profiles\<имя>\state.json` | `profiles/<имя>/state.json` |
+| Логи | `xray.log`, `app.log` | `xray.log`, `app.log` |
+
+Формат полностью совместим с версией 1.x: профили и настройки переносятся как есть. Каталог данных можно переопределить флагом `--config-dir` или переменной `WINLOADXRAY_HOME`.
+
+## Архитектура
+
+```
+src/winloadxray/
+  __init__.py            константы: имя, версия, тег автоконфига, порты
+  paths.py               пути к ресурсам и каталогу данных
+  logs.py                настройка app.log
+  app.py                 AppController — вся логика состояния (без tkinter)
+                         UiBridge — колбэки контроллер → GUI
+  main.py                аргументы, «один экземпляр», --self-test, запуск окна
+  core/
+    kinds.py             sanitize_filename, split_flag, is_g_node
+    models.py            Node — единое представление ноды
+    links.py             ЕДИНЫЙ парсер vless:// / hy2:// → Node
+    outbound.py          Node → outbound Xray; sanitize/миграция JSON под Xray 26.12+
+    templates.py         DNS, входящие, правила роутинга (один источник правил РФ)
+    builder.py           build_single_config(), build_balancer()
+    detect.py            тип конфига для UI, адрес/SNI для пинга
+    subscription.py      загрузка и разбор подписки, заголовки profile-*
+    profiles.py          ProfileStore — профили/конфиги/состояние на диске
+    xray.py              XrayRunner — запуск/остановка ядра, xray run -test
+  platform/
+    net.py               tcp_ping / tls_ping / smart_ping / real_proxy_ping
+    system_proxy.py      WindowsSystemProxy / LinuxSystemProxy (gsettings)
+    autostart.py         WindowsAutostart / LinuxAutostart (.desktop)
+    updater.py           проверка релизов и установка обновления
+    ipc.py               приём ссылок winloadxray:// от второго экземпляра
+    integration.py       ярлык в меню (Linux), регистрация схемы winloadxray://
+  ui/
+    window.py            MainWindow — окно, реализует UiBridge
+    config_list.py       список нод (флаг, имя, тип, пинг, подсветка)
+    widgets.py           ToolTip, copy/cut/select-all
+  assets/                иконки и картинки
+scripts/
+  fetch_core.py          скачать последний Xray-core в vendor/xray/<target>/
+  build.py               сборка PyInstaller (windows-64 / win7-64 / linux-64)
+  launcher.py            точка входа для PyInstaller
+tests/                   pytest: парсинг, генерация, балансир, подписки, контроллер, платформа
+.github/workflows/build.yml  CI: тесты + сборка трёх целей + GitHub Release по тегу
+```
+
+**Где что править:**
+
+- новая ссылка/протокол — `core/links.py` (разбор) + `core/outbound.py` (сборка outbound'а);
+- правила роутинга, DNS, порт SOCKS — `core/templates.py`;
+- балансир, пул G-нод — `core/builder.py` + `core/kinds.py::is_g_node`;
+- интерфейс — `ui/window.py`, `ui/config_list.py`;
+- системный прокси/автозапуск — `platform/system_proxy.py`, `platform/autostart.py`;
+- обновление программы — `platform/updater.py`.
+
+## Разработка
+
 ```bash
-cd C:\Xray-windows-64 && pyinstaller --clean --onefile --windowed --icon=img/icon.ico --add-binary "xray/xray.exe;xray" --add-binary "xray/geoip.dat;xray" --add-binary "xray/geosite.dat;xray" --add-data "img/ico.png;img" --add-data "img/ref.png;img" --add-data "img/icon.ico;img" --add-data "img/logo.png;img" --add-data "func;func" winLoadXRAY.py
+python -m venv .venv
+.venv/Scripts/activate            # Linux: source .venv/bin/activate
+pip install -e ".[dev]"
+
+python scripts/fetch_core.py --target windows-64   # или linux-64 / all
+python -m pytest                                    # тесты (без ядра и сети)
+python -m winloadxray --self-test                   # генерация + проверка конфигов ядром
+WINLOADXRAY_XRAY_DIR=vendor/xray/windows-64 python -m winloadxray --self-test
+python scripts/build.py --target windows-64         # dist/winLoadXRAY.exe
 ```
 
+`--self-test` генерирует конфиги для эталонных ссылок (vless reality vision, vless xhttp tls, hysteria2) и балансир, затем проверяет их через `xray run -test -c`. Тот же флаг есть у собранного exe/бинаря.
 
-**Последняя версия скомпилирована с:**
+## Сборка и релиз
 
-https://github.com/XTLS/Xray-core/releases/download/v25.10.15/Xray-windows-64.zip
+`.github/workflows/build.yml`:
 
+- `test` — pytest на каждом push/PR;
+- `build-windows` (Python 3.11) → `winLoadXRAY.exe`;
+- `build-win7` (Python 3.8) → `winLoadXRAY-win7.exe`;
+- `build-linux` (Ubuntu 22.04, glibc 2.35) → `winLoadXRAY-linux-x64.tar.gz`;
+- `release` — по тегу `v*` создаёт GitHub Release с тремя ассетами.
 
-**Скриншот**
+Ядро при каждой сборке скачивается заново свежее (`scripts/fetch_core.py` берёт `releases/latest`), поэтому достаточно создать тег — новые версии Xray попадут в сборку автоматически.
 
-<img src="img/screen.png" alt="Скриншот" width="400"/>
-
-**Компиляция под WIN7**
-
-Установить Python 3.8.10
 ```bash
-cd C:\xray_win7 && py -3.8 -m venv venv_win7
-venv_win7\Scripts\activate.bat
-python --version
-py -3.8 -m pip install --upgrade pip
-py -3.8 -m pip install customtkinter pillow requests pystray pywin32 pyinstaller
+git tag v2.0.0 && git push origin v2.0.0
 ```
-Скачать и распаковать xray: https://github.com/XTLS/Xray-core/releases/download/v26.3.27/Xray-win7-64.zip
 
-Запустить компиляцию.
+## Заметки
 
-
-Конфиги лежат тут:
-%APPDATA%\winLoadXRAY
+- В сборку кладётся только `xray`-бинарник и `geoip.dat`/`geosite.dat`; `wintun.dll` не используется (TUN-режим не включён).
+- Shadowsocks-конфиги из JSON-подписок пропускаются.
+- Linux-бинарь собран как `--onedir` (портативная папка): так он работает на Ubuntu 24.04/Mint 22, где AppArmor блокирует однофайловые PyInstaller-бинари, и самообновление может подменить папку без пароля.

@@ -1,0 +1,136 @@
+name: build
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Tests
+        run: python -m pytest -q
+
+  build-windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Fetch Xray core
+        run: python scripts/fetch_core.py --target windows-64
+      - name: Self-test (source + real core)
+        env:
+          WINLOADXRAY_XRAY_DIR: vendor/xray/windows-64
+        run: python -m winloadxray --config-dir .selftest-home --self-test
+      - name: Build
+        run: python scripts/build.py --target windows-64
+      - name: Self-test (frozen exe)
+        shell: pwsh
+        run: |
+          # GUI-приложение из PowerShell запускается асинхронно, поэтому ждём явно
+          $p = Start-Process -FilePath dist\winLoadXRAY.exe -ArgumentList '--config-dir','.selftest-home','--self-test' -Wait -PassThru
+          Write-Host "exit code: $($p.ExitCode)"
+          exit $p.ExitCode
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winLoadXRAY.exe
+          path: dist/winLoadXRAY.exe
+
+  build-win7:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Fetch Xray core (win7)
+        run: python scripts/fetch_core.py --target win7-64
+      - name: Self-test (source + win7 core)
+        env:
+          WINLOADXRAY_XRAY_DIR: vendor/xray/win7-64
+        run: python -m winloadxray --config-dir .selftest-home --self-test
+      - name: Build
+        run: python scripts/build.py --target win7-64
+      - name: Self-test (frozen exe)
+        shell: pwsh
+        run: |
+          # GUI-приложение из PowerShell запускается асинхронно, поэтому ждём явно
+          $p = Start-Process -FilePath dist\winLoadXRAY-win7.exe -ArgumentList '--config-dir','.selftest-home','--self-test' -Wait -PassThru
+          Write-Host "exit code: $($p.ExitCode)"
+          exit $p.ExitCode
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winLoadXRAY-win7.exe
+          path: dist/winLoadXRAY-win7.exe
+
+  build-linux:
+    needs: test
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-tk libx11-6 libxext6 libxrender1 libxft2
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Fetch Xray core
+        run: python scripts/fetch_core.py --target linux-64
+      - name: Self-test (source + real core)
+        env:
+          WINLOADXRAY_XRAY_DIR: vendor/xray/linux-64
+        run: python -m winloadxray --config-dir .selftest-home --self-test
+      - name: Build
+        run: python scripts/build.py --target linux-64
+      - name: Self-test (frozen binary)
+        run: ./dist/winLoadXRAY/winLoadXRAY --config-dir .selftest-home --self-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winLoadXRAY-linux-x64.tar.gz
+          path: dist/winLoadXRAY-linux-x64.tar.gz
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, build-win7, build-linux]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/winLoadXRAY.exe
+            release/winLoadXRAY-win7.exe
+            release/winLoadXRAY-linux-x64.tar.gz
+          generate_release_notes: true
