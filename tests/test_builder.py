@@ -1,3 +1,5 @@
+import json
+
 from winloadxray.core.builder import build_balancer, build_single_config
 from winloadxray.core.detect import config_type, server_endpoint
 from winloadxray.core.links import parse_url
@@ -134,6 +136,33 @@ def test_hy2_defaults_bbr():
     assert stream["finalmask"]["quicParams"] == {"congestion": "bbr"}
     assert "udp" not in stream["finalmask"]
     assert stream["tlsSettings"]["alpn"] == ["h3"]
+
+
+def test_block_outbound_is_freedom_firewall_not_blackhole():
+    """Протокол blackhole в Xray устарел: блокировка должна быть freedom + firewall rule."""
+    single_configs = [
+        build_single_config(parse_url(VLESS_REALITY)),
+        build_single_config(parse_url(VLESS_TLS_VISION)),
+        build_single_config(parse_url(VLESS_XHTTP)),
+        build_single_config(parse_url(HY2)),
+    ]
+    balancer, _ = build_balancer(
+        [
+            ("A", single_configs[0]),
+            ("B", single_configs[1]),
+            ("C", single_configs[2]),
+            ("D", single_configs[3]),
+        ]
+    )
+
+    for cfg in single_configs + [balancer]:
+        assert "blackhole" not in json.dumps(cfg, ensure_ascii=False)
+        block = [o for o in cfg["outbounds"] if o["tag"] == "block"]
+        assert len(block) == 1
+        assert block[0]["protocol"] == "freedom"
+        assert block[0]["settings"] == {"firewall": [{"action": "block"}]}
+        # правило блокировки рекламы ссылается на этот outbound
+        assert any(r.get("outboundTag") == "block" for r in cfg["routing"]["rules"])
 
 
 def test_balancer_g_pool_and_gemini_rule():

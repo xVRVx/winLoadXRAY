@@ -27,6 +27,7 @@
 
 - `python -m winloadxray --audit-core` (и `--self-test`, `--strict-core`): прогоняет наши конфиги и «зонды» потенциально устаревших возможностей (blackhole, legacy mux, старые имена сетей, observatory/leastPing, domainMatcher, dns.queryStrategy) через `xray run -test` и печатает все предупреждения ядра о deprecated/removed.
 - При сборке в CI выводит `::warning`-аннотации; `--strict-core` роняет сборку, если ядро ругается на то, что используется в наших конфигах.
+- Функциональная проверка блокировки рекламы (`core/blockcheck.py`, `tests/test_blockcheck.py`, входит в `--self-test`): ядро поднимается на свободном порту, `doubleclick.net` обязан уйти в `block` и быть остановлен firewall-правилом (`freedom` + `firewall`), `example.com` — не в `block`. Тест `test_block_outbound_is_freedom_firewall_not_blackhole` следит, чтобы `blackhole` не вернулся в конфиги.
 
 ### Сборка и доставка
 

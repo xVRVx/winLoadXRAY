@@ -119,6 +119,15 @@ def self_test(strict_core: bool = False) -> int:
         print("FAIL: балансир не собрался")
         ok = False
 
+    # Функциональная проверка блокировки рекламы (аналог устаревшего blackhole)
+    if configs:
+        from .core.blockcheck import check_block, format_block_report
+
+        block_result = check_block(runner, configs[0][1])
+        print(format_block_report(block_result))
+        if not block_result.get("ok"):
+            ok = False
+
     own = {tag: cfg for tag, cfg in configs}
     report = audit_core(runner, own)
     print(format_report(report, paths.xray_version()))
