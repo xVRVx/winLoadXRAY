@@ -239,7 +239,6 @@ class MainWindow(UiBridge):
             hover_color="#23364d",
             command=self._open_configs_folder,
         )
-        btn_cfg.pack(side="left", padx=(10, 0))
         ToolTip(btn_cfg, "Открыть папку с профилями и сгенерированными конфигами")
 
         img_check = ctk.CTkImage(Image.open(self._asset("refresh.png")), size=(18, 18))
@@ -253,8 +252,10 @@ class MainWindow(UiBridge):
             hover_color="#23364d",
             command=self._check_updates_clicked,
         )
-        btn_upd.pack(side="left", padx=(6, 0))
         ToolTip(btn_upd, "Проверить обновления программы")
+        # иконки у правого края строки: сначала refresh (самый правый), затем папка левее него
+        btn_upd.pack(side="right")
+        btn_cfg.pack(side="right", padx=(0, 6))
 
     def _set_icon(self):
         try:

@@ -149,7 +149,7 @@ python -m winloadxray --self-test --strict-core    # self-test + аудит
 
 ### Проверка блокировки рекламы
 
-`--self-test` дополнительно поднимает ядро на свободном порту и проверяет, что реклама реально блокируется: рекламный домен `doubleclick.net` (`geosite:category-ads`) должен уйти в outbound `block` и быть остановлен правилом `firewall` (в логе ядра — `taking detour [block]` и `target blocked by a firewall rule ... blackholing connection`), а обычный `example.com` — НЕ в `block`. Это же делает тест `tests/test_blockcheck.py` (запускается, если ядро скачано в `vendor/xray/`).
+`--self-test` дополнительно поднимает ядро на свободном порту и проверяет, что реклама реально блокируется: рекламный домен `doubleclick.net` (`geosite:category-ads-all`) должен уйти в outbound `block` и быть остановлен правилом `firewall` (в логе ядра — `taking detour [block]` и `target blocked by a firewall rule ... blackholing connection`), а обычный `example.com` — НЕ в `block`. Это же делает тест `tests/test_blockcheck.py` (запускается, если ядро скачано в `vendor/xray/`).
 
 Зачем: раньше для блокировки использовался протокол `blackhole`, но в новых ядрах он помечен как deprecated — блокировка переведена на `freedom` + `firewall rule`. Проверка гарантирует, что после обновления ядра реклама по-прежнему режется, и что в наших конфигах не осталось `blackhole` (`test_block_outbound_is_freedom_firewall_not_blackhole`).
 

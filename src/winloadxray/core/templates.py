@@ -104,7 +104,7 @@ def _common_rules():
     """Правила, одинаковые для одиночного конфига и балансира."""
     return [
         {"domain": ["domain:metrika.yandex.ru"], "outboundTag": "direct"},
-        {"domain": ["geosite:category-ads"], "outboundTag": "block"},
+        {"domain": ["geosite:category-ads-all"], "outboundTag": "block"},
         {"protocol": ["bittorrent"], "outboundTag": "direct"},
     ]
 

@@ -8,7 +8,7 @@
     app/dispatcher: taking detour [block] for [tcp:doubleclick.net:80]
     proxy/freedom: target blocked by a firewall rule: tcp:doubleclick.net:80, blackholing connection ...
 
-Поэтому проверяем по логу: рекламный домен (``geosite:category-ads``) должен уйти в ``block``
+Поэтому проверяем по логу: рекламный домен (``geosite:category-ads-all``) должен уйти в ``block``
 и быть остановлен firewall-правилом, а обычный домен — в другой outbound (не в ``block``).
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ import socket
 import tempfile
 import time
 
-BLOCKED_HOST = "doubleclick.net"  # входит в geosite:category-ads → должен блокироваться
+BLOCKED_HOST = "doubleclick.net"  # входит в geosite:category-ads-all → должен блокироваться
 CONTROL_HOST = "example.com"  # обычный домен → должен уйти НЕ в block
 
 
