@@ -38,10 +38,14 @@ jobs:
           pip install -e ".[dev]"
       - name: Fetch Xray core
         run: python scripts/fetch_core.py --target windows-64
+      - name: Аудит устаревших возможностей ядра
+        env:
+          WINLOADXRAY_XRAY_DIR: vendor/xray/windows-64
+        run: python -m winloadxray --audit-core --strict-core
       - name: Self-test (source + real core)
         env:
           WINLOADXRAY_XRAY_DIR: vendor/xray/windows-64
-        run: python -m winloadxray --config-dir .selftest-home --self-test
+        run: python -m winloadxray --config-dir .selftest-home --self-test --strict-core
       - name: Build
         run: python scripts/build.py --target windows-64
       - name: Self-test (frozen exe)
@@ -70,10 +74,14 @@ jobs:
           pip install -e ".[dev]"
       - name: Fetch Xray core (win7)
         run: python scripts/fetch_core.py --target win7-64
+      - name: Аудит устаревших возможностей ядра
+        env:
+          WINLOADXRAY_XRAY_DIR: vendor/xray/win7-64
+        run: python -m winloadxray --audit-core --strict-core
       - name: Self-test (source + win7 core)
         env:
           WINLOADXRAY_XRAY_DIR: vendor/xray/win7-64
-        run: python -m winloadxray --config-dir .selftest-home --self-test
+        run: python -m winloadxray --config-dir .selftest-home --self-test --strict-core
       - name: Build
         run: python scripts/build.py --target win7-64
       - name: Self-test (frozen exe)
@@ -104,10 +112,14 @@ jobs:
           pip install -e ".[dev]"
       - name: Fetch Xray core
         run: python scripts/fetch_core.py --target linux-64
+      - name: Аудит устаревших возможностей ядра
+        env:
+          WINLOADXRAY_XRAY_DIR: vendor/xray/linux-64
+        run: python -m winloadxray --audit-core --strict-core
       - name: Self-test (source + real core)
         env:
           WINLOADXRAY_XRAY_DIR: vendor/xray/linux-64
-        run: python -m winloadxray --config-dir .selftest-home --self-test
+        run: python -m winloadxray --config-dir .selftest-home --self-test --strict-core
       - name: Build
         run: python scripts/build.py --target linux-64
       - name: Self-test (frozen binary)

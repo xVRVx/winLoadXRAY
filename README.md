@@ -118,6 +118,33 @@ python scripts/build.py --target windows-64         # dist/winLoadXRAY.exe
 
 `--self-test` генерирует конфиги для эталонных ссылок (vless reality vision, vless xhttp tls, hysteria2) и балансир, затем проверяет их через `xray run -test -c`. Тот же флаг есть у собранного exe/бинаря.
 
+### Аудит устаревания ядра
+
+Ядро Xray периодически помечает возможности как deprecated/removed (например, `blackhole`-outbound устарел, legacy `mux` и `allowInsecure` уже не работают). Чтобы не пропустить это при обновлении ядра, при каждой сборке запускается аудит:
+
+```bash
+python -m winloadxray --audit-core                 # только аудит (зонды + наши конфиги)
+python -m winloadxray --audit-core --strict-core   # код 1, если ядро ругается на НАШИ конфиги
+python -m winloadxray --self-test --strict-core    # self-test + аудит
+```
+
+Что делает аудит (`core/coreaudit.py`):
+
+- прогоняет через `xray run -test` **наши** сгенерированные конфиги и печатает строки ядра со словами `deprecated` / `has been removed` / `is ignored` — если они появились, пора править `core/builder.py` / `core/outbound.py`;
+- прогоняет **зонды** — минимальные конфиги с потенциально устаревшими возможностями (blackhole, legacy mux, старое имя сети `tcp`, `splithttp`, `domainMatcher`, `dns.queryStrategy`, `observatory` + `leastPing`). Новые предупреждения в зондах показывают, что поменялось в ядре;
+- в GitHub Actions печатает `::warning`-аннотации (видны в Summary запуска), а `--strict-core` роняет сборку, если предупреждение касается наших конфигов.
+
+Пример вывода на ядре v26.12.22:
+
+```
+Аудит устаревших возможностей ядра Xray v26.12.22:
+  [WARN] block: blackhole: ... This feature "blackhole" outbound is deprecated, will be removed soon ...
+  [WARN] outbound: legacy mux: ... The legacy "mux" setting is ignored ...
+  Наши конфиги: предупреждений об устаревании нет.
+```
+
+Свои конфиги можно проверить и вручную: `xray run -test -c профиль.json`.
+
 ## Сборка и релиз
 
 `.github/workflows/build.yml`:

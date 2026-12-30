@@ -33,12 +33,46 @@ def build_parser():
     parser.add_argument("--socks-port", type=int, default=None, help="локальный порт SOCKS5")
     parser.add_argument("--autostart", action="store_true", help="запуск из автозагрузки (свёрнуто)")
     parser.add_argument("--self-test", action="store_true", help="проверить генерацию конфигов ядром и выйти")
+    parser.add_argument(
+        "--audit-core",
+        action="store_true",
+        help="проверить, какие возможности ядра помечены как устаревшие/удалённые, и выйти",
+    )
+    parser.add_argument(
+        "--strict-core",
+        action="store_true",
+        help="с --self-test/--audit-core: вернуть код 1, если ядро предупреждает о НАШИХ конфигах",
+    )
+    parser.add_argument("--xray-dir", default=None, help="каталог с ядром (вместо WINLOADXRAY_XRAY_DIR / сборки)")
     return parser
 
 
-def self_test() -> int:
-    """Генерирует конфиги для эталонных ссылок и проверяет их через ``xray run -test``."""
+def _own_sample_configs():
+    """Эталонные конфиги, сгенерированные из SELF_TEST_LINKS (используются в тестах/аудите)."""
+    from .core.builder import build_single_config
+    from .core.links import parse_url
+
+    configs = {}
+    for line in SELF_TEST_LINKS:
+        node = parse_url(line)
+        if node is not None:
+            configs[node.tag] = build_single_config(node)
+    return configs
+
+
+def _print_audit(report, strict):
+    print(format_report(report, paths.xray_version()))
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        for annotation in github_annotations(report):
+            print(annotation)
+    return 1 if (strict and has_used_warnings(report)) else 0
+
+
+def self_test(strict_core: bool = False) -> int:
+    """Генерирует конфиги для эталонных ссылок, проверяет их через ``xray run -test`` и аудит ядра."""
     from .core.builder import build_balancer, build_single_config
+    from .core.coreaudit import audit_core, github_annotations, has_used_warnings
+    from .core.coreaudit import format_report
     from .core.detect import config_type
     from .core.links import parse_url
     from .core.xray import XrayRunner
@@ -85,6 +119,17 @@ def self_test() -> int:
         print("FAIL: балансир не собрался")
         ok = False
 
+    own = {tag: cfg for tag, cfg in configs}
+    report = audit_core(runner, own)
+    print(format_report(report, paths.xray_version()))
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        for annotation in github_annotations(report):
+            print(annotation)
+
+    if strict_core and has_used_warnings(report):
+        ok = False
+        print("FAIL: ядро предупреждает об устаревании возможностей, которые есть в наших конфигах")
+
     print("ИТОГ: {}".format("OK" if ok else "FAIL"))
     return 0 if ok else 1
 
@@ -98,12 +143,33 @@ def main(argv=None) -> int:
         print("{} {}".format(APP_NAME, APP_VERSION))
         return 0
 
+    if ns.xray_dir:
+        os.environ["WINLOADXRAY_XRAY_DIR"] = ns.xray_dir
+
     home = paths.app_home(ns.config_dir)
     logs.setup_logging(home)
     logger = logs.get_logger()
 
+    if ns.audit_core:
+        from .core.coreaudit import audit_core, github_annotations, has_used_warnings, format_report
+        from .core.xray import XrayRunner
+
+        runner = XrayRunner(paths.xray_binary_path(), os.path.join(tempfile.gettempdir(), "winloadxray-audit.log"))
+        if not runner.exists():
+            print("FAIL: ядро не найдено: {}".format(runner.exe_path))
+            return 2
+        report = audit_core(runner, _own_sample_configs())
+        print(format_report(report, paths.xray_version()))
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            for annotation in github_annotations(report):
+                print(annotation)
+        if ns.strict_core and has_used_warnings(report):
+            print("FAIL: ядро предупреждает об устаревании возможностей, которые есть в наших конфигах")
+            return 1
+        return 0
+
     if ns.self_test:
-        return self_test()
+        return self_test(strict_core=ns.strict_core)
 
     ipc_port = ns.ipc_port or int(os.environ.get("WINLOADXRAY_IPC_PORT", IPC_PORT))
     socks_port = ns.socks_port or int(os.environ.get("WINLOADXRAY_SOCKS_PORT", SOCKS_PORT))
