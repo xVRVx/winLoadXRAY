@@ -15,8 +15,8 @@ class XrayRunner:
     """Обёртка над процессом ядра. Один экземпляр на приложение."""
 
     def __init__(self, exe_path: str, log_path: str, startup_timeout: float = 0.8):
-        self.exe_path = exe_path
-        self.asset_dir = os.path.dirname(exe_path)
+        self.exe_path = os.path.abspath(exe_path)
+        self.asset_dir = os.path.dirname(self.exe_path)
         self.log_path = log_path
         self.startup_timeout = startup_timeout
 

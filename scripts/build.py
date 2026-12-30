@@ -90,6 +90,11 @@ def build(target: str) -> None:
 
 
 def main(argv=None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
     parser = argparse.ArgumentParser(description="Сборка winLoadXRAY")
     parser.add_argument("--target", required=True, choices=list(TARGETS.keys()))
     args = parser.parse_args(argv)

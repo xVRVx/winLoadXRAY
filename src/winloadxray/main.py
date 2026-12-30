@@ -143,7 +143,17 @@ def self_test(strict_core: bool = False) -> int:
     return 0 if ok else 1
 
 
+def _configure_stdio():
+    """UTF-8 для stdout/stderr: на Windows-консоли cp1251/cp1252 падают на кириллице и эмодзи."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
 def main(argv=None) -> int:
+    _configure_stdio()
     raw_args = list(sys.argv) if argv is None else [sys.argv[0]] + list(argv)
     arg_list = raw_args[1:]
     ns = build_parser().parse_args(arg_list)

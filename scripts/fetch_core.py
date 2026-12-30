@@ -115,6 +115,12 @@ def fetch_target(target: str, out_root: str, version: str = None) -> str:
 
 
 def main(argv=None) -> int:
+    # Windows-консоль (cp1251/cp1252) не умеет печатать кириллицу «готово» — переводим вывод в UTF-8
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
     parser = argparse.ArgumentParser(description="Скачать ядро Xray-core в vendor/xray")
     parser.add_argument("--target", default="all", choices=["all"] + list(TARGETS.keys()))
     parser.add_argument("--version", default=None, help="тег релиза Xray, по умолчанию последний")

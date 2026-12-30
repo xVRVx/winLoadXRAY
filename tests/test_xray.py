@@ -1,6 +1,21 @@
 import json
 
+from winloadxray import paths
 from winloadxray.core.xray import XrayRunner
+
+
+def test_relative_xray_dir_becomes_absolute(tmp_path, monkeypatch):
+    """Ядро запускается с cwd = свой каталог, поэтому пути должны быть абсолютными."""
+    monkeypatch.chdir(tmp_path)
+    runner = XrayRunner("vendor/xray/linux-64/xray", str(tmp_path / "xray.log"))
+    assert runner.exe_path == str(tmp_path / "vendor" / "xray" / "linux-64" / "xray")
+    assert runner.asset_dir == str(tmp_path / "vendor" / "xray" / "linux-64")
+
+    monkeypatch.setenv("WINLOADXRAY_XRAY_DIR", "vendor/xray/windows-64")
+    assert paths.xray_asset_dir() == str(tmp_path / "vendor" / "xray" / "windows-64")
+    assert paths.xray_binary_path() == str(
+        tmp_path / "vendor" / "xray" / "windows-64" / ("xray.exe" if __import__("os").name == "nt" else "xray")
+    )
 
 
 def make_runner(tmp_path, log_text=""):

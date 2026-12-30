@@ -33,9 +33,11 @@ def xray_asset_dir() -> str:
     (например, vendor/xray/windows-64), иначе <пакет>/xray.
     """
     override = os.environ.get("WINLOADXRAY_XRAY_DIR")
+    # всегда абсолютный путь: ядро запускается с cwd = каталог ядра, и относительный
+    # путь к исполняемому файлу после смены cwd уже не найдётся (Linux/CI)
     if override:
-        return override
-    return resource_path("xray")
+        return os.path.abspath(override)
+    return os.path.abspath(resource_path("xray"))
 
 
 def xray_binary_path() -> str:
