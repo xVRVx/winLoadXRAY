@@ -98,6 +98,11 @@ jobs:
 
   build-linux:
     needs: test
+    # ВАЖНО: собираем на самой СТАРОЙ доступной Ubuntu (glibc 2.35), а не на ubuntu-latest (26.04):
+    # PyInstaller тянет системный libstdc++/Tcl-Tk, и бинарь требует ту glibc, на которой собран.
+    # Сборка на 22.04 запускается на Ubuntu 22.04+, Debian 12+, Mint 21+; сборка на 26.04
+    # (glibc 2.41+) не завелась бы на Debian 12/13, Ubuntu 22.04/24.04, Mint 21/22.
+    # Менять можно только вместе с осознанным отказом от старых дистрибутивов (или через docker-контейнер).
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4

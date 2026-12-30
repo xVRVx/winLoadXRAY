@@ -164,7 +164,7 @@ python -m winloadxray --self-test --strict-core    # self-test + аудит
 - `test` — pytest на каждом push/PR;
 - `build-windows` (Python 3.11) → `winLoadXRAY.exe`;
 - `build-win7` (Python 3.8) → `winLoadXRAY-win7.exe`;
-- `build-linux` (Ubuntu 22.04, glibc 2.35) → `winLoadXRAY-linux-x64.tar.gz`;
+- `build-linux` (Ubuntu 22.04, glibc 2.35) → `winLoadXRAY-linux-x64.tar.gz`; сборка намеренно на старой Ubuntu: бинарь требует ту glibc, на которой собран, поэтому артефакт с 22.04 работает на Ubuntu 22.04+, Debian 12+, Mint 21+, а сборка на ubuntu-latest (26.04) отрезала бы их;
 - `release` — по тегу `v*` создаёт GitHub Release с тремя ассетами.
 
 Ядро при каждой сборке скачивается заново свежее (`scripts/fetch_core.py` берёт `releases/latest`), поэтому достаточно создать тег — новые версии Xray попадут в сборку автоматически.
