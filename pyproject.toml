@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "winloadxray"
-version = "2.0.2"
+version = "2.0.3"
 description = "VPN-клиент (обёртка над ядром Xray-core) для Windows 7/10/11 и Linux"
 readme = "README.md"
 requires-python = ">=3.8"

@@ -1,9 +1,16 @@
 """Список конфигов (нод) с флагом, типом и пингом."""
 from __future__ import annotations
 
-import customtkinter as ctk
+import os
 
-from ..core.kinds import split_flag
+import customtkinter as ctk
+from PIL import Image
+
+from ..core.kinds import flag_country_code, split_flag
+from ..paths import assets_dir
+
+FLAGS_DIR = os.path.join(assets_dir(), "flags")
+FLAG_SIZE = (24, 16)
 
 ACTIVE_COLOR = "#2ECC71"
 SELECTED_COLOR = "#3498DB"
@@ -19,6 +26,23 @@ class ConfigList(ctk.CTkScrollableFrame):
         self.selected_tag = None
         self.active_tag = None
         self.emoji_font = ctk.CTkFont(family="Segoe UI Emoji", size=16)
+        self._flag_cache = {}
+
+    def _flag_image(self, code):
+        """CTkImage флага страны из assets/flags/<code>.png (или None, если флага нет)."""
+        if code in self._flag_cache:
+            return self._flag_cache[code]
+        image = None
+        if code:
+            path = os.path.join(FLAGS_DIR, code + ".png")
+            if os.path.exists(path):
+                try:
+                    pil = Image.open(path)
+                    image = ctk.CTkImage(light_image=pil, dark_image=pil, size=FLAG_SIZE)
+                except Exception:
+                    image = None
+        self._flag_cache[code] = image
+        return image
 
     def insert(self, tag, config_type="XRAY", at_top=False):
         if tag in self.rows:
@@ -28,9 +52,15 @@ class ConfigList(ctk.CTkScrollableFrame):
 
         flag, name = split_flag(tag)
 
-        lbl_flag = ctk.CTkLabel(
-            row_frame, text=flag, width=30, font=self.emoji_font, anchor="center", text_color="white"
-        )
+        # флаг страны — картинкой (эмодзи-флаги в Tk на Windows рисуются буквами «DE»),
+        # если PNG для страны нет — откатываемся на текст, как раньше
+        flag_image = self._flag_image(flag_country_code(flag))
+        if flag_image is not None:
+            lbl_flag = ctk.CTkLabel(row_frame, image=flag_image, text="", width=28, anchor="center")
+        else:
+            lbl_flag = ctk.CTkLabel(
+                row_frame, text=flag, width=30, font=self.emoji_font, anchor="center", text_color="white"
+            )
         lbl_flag.pack(side="left", padx=(5, 0))
 
         lbl_name = ctk.CTkLabel(row_frame, text=name, anchor="w", text_color="white")

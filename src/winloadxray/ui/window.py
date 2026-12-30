@@ -193,16 +193,16 @@ class MainWindow(UiBridge):
             "Создать/обновить Автоконфиг с балансировкой leastPing и Gemini-роутингом",
         )
 
+        # единый стиль служебных иконок: контурная синяя иконка на прозрачной кнопке
+        img_help = ctk.CTkImage(Image.open(self._asset("question.png")), size=(18, 18))
         self.btn_info = ctk.CTkButton(
             frame_btns2,
-            text="?",
+            image=img_help,
+            text="",
             width=26,
-            height=26,
-            corner_radius=13,
-            fg_color="#2c3e50",
-            hover_color="#34495e",
-            text_color="#ecf0f1",
-            font=("Arial", 12, "bold"),
+            height=22,
+            fg_color="transparent",
+            hover_color="#23364d",
             command=self._open_exe_folder,
         )
         self.btn_info.pack(side="right")

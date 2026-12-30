@@ -25,6 +25,14 @@ def split_flag(tag):
     return "", tag
 
 
+def flag_country_code(flag):
+    """'🇩🇪' (два региональных индикатора) -> 'de'; для прочих эмодзи и пустого — ''."""
+    flag = flag or ""
+    if len(flag) == 2 and all("\U0001F1E6" <= ch <= "\U0001F1FF" for ch in flag):
+        return "".join(chr(ord(ch) - 0x1F1E6 + ord("a")) for ch in flag)
+    return ""
+
+
 def is_g_node(tag_name):
     """True, если название ноды оканчивается на 'G' — такие ноды идут в отдельный пул Gemini."""
     return bool(re.search(r"(\s|[-_0-9]|^)[Gg]$", str(tag_name).strip()))

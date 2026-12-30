@@ -10,7 +10,7 @@
 """
 
 APP_NAME = "winLoadXRAY"
-APP_VERSION = "v2.0.2"
+APP_VERSION = "v2.0.3"
 GITHUB_REPO = "xVRVx/winLoadXRAY"
 AUTO_CONFIG_TAG = "⚡ Автоконфиг"
 IPC_PORT = 20810
